@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+- `encode_lines` / `encode_lines_default` — iterator yielding TOON one line at a time (TypeScript `encodeLines` parity).
+- `EncodeOptions::with_replacer` accepting an `EncodeReplacer` callback, with `PathSegment` and `ReplacerOutput` types (TypeScript `replacer` option parity).
+- `decode_stream_sync` emitting `JsonStreamEvent` values, `decode_from_lines` convenience (TypeScript `decodeStreamSync` / `decodeFromLines` parity).
+
+### Changed
+- Crate-level documentation URLs point at the canonical `toon-format` organization.
+
+### Known gaps vs TypeScript
+- `decode_stream` async variant not yet provided.
+- Streaming decode is adapter-based; memory use is still proportional to document size.
+- `JsonStreamEvent::Key::was_quoted` is always `false` pending a scanner refactor.
+
 ## [0.4.5](https://github.com/toon-format/toon-rust/compare/v0.4.4...v0.4.5) - 2026-03-30
 
 ### Fixed

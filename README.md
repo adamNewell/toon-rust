@@ -168,6 +168,52 @@ let toon = encode(&data, &opts)?;
 | `with_key_folding(mode)` | Enable key folding (v1.5) | `Off` |
 | `with_flatten_depth(n)` | Set max folding depth | `usize::MAX` |
 
+#### `encode_lines(value, options) -> impl Iterator<Item=String>`
+
+Yields TOON lines one at a time (no trailing newlines). Equivalent to
+`encode(value, options)?.split('\n')`, matching the TypeScript `encodeLines`
+primitive.
+
+```rust
+use toon_format::encode_lines_default;
+use serde_json::json;
+
+for line in encode_lines_default(&json!({"users": [{"id": 1}, {"id": 2}]}))? {
+    println!("{line}");
+}
+# Ok::<(), toon_format::ToonError>(())
+```
+
+#### Replacer callback (`EncodeReplacer`)
+
+Transform or filter values during encoding, mirroring `JSON.stringify`'s
+replacer argument.
+
+```rust
+use std::sync::Arc;
+use toon_format::{encode, EncodeOptions, JsonValue, PathSegment, ReplacerOutput};
+use serde_json::json;
+
+let replacer = Arc::new(|key: &str, _v: &JsonValue, _p: &[PathSegment]| {
+    if key == "password" { ReplacerOutput::Omit } else { ReplacerOutput::Keep }
+});
+
+let opts = EncodeOptions::new().with_replacer(replacer);
+let encoded = encode(&json!({"user": "alice", "password": "hunter2"}), &opts)?;
+assert!(!encoded.contains("password"));
+# Ok::<(), toon_format::ToonError>(())
+```
+
+The callback receives:
+- `key`: property name, array index as string, or `""` for the root value
+- `value`: the already-normalized `JsonValue` at this location
+- `path`: slice of `PathSegment` from root to the current location
+
+Return one of:
+- `ReplacerOutput::Keep` — no change
+- `ReplacerOutput::Omit` — drop this property/element (ignored for the root)
+- `ReplacerOutput::Replace(serde_json::Value)` — substitute with the given value
+
 ### Decoding
 
 #### `decode<T: Deserialize>(&input, &options) -> Result<T, ToonError>`
@@ -221,6 +267,32 @@ let json: Value = decode("active: true", &opts)?;
 | `with_strict(b)` | Enable strict validation | `true` |
 | `with_coerce_types(b)` | Auto-convert strings to types | `true` |
 | `with_expand_paths(mode)` | Enable path expansion (v1.5) | `Off` |
+
+#### Streaming decode (`decode_stream_sync`, `decode_from_lines`)
+
+Consume TOON line-by-line and emit structured `JsonStreamEvent`s, or build a
+`serde_json::Value` from pre-split lines.
+
+```rust
+use toon_format::{decode_stream_sync, DecodeOptions};
+
+let lines = vec!["name: Alice".to_string(), "age: 30".to_string()];
+for event in decode_stream_sync(lines.iter().cloned(), &DecodeOptions::default())? {
+    println!("{:?}", event?);
+}
+# Ok::<(), toon_format::ToonError>(())
+```
+
+**Limitations (current implementation):**
+- The iterator is an adapter over the whole-document decoder; memory use is
+  proportional to document size. A future refactor will make this truly
+  event-driven.
+- `was_quoted` on `JsonStreamEvent::Key` is always `false`.
+- The async variant `decode_stream` is not yet provided; call
+  `decode_stream_sync` from a blocking task if needed.
+- A parse error is reported as the first `Err` item in the iterator. Fully
+  consume the iterator (e.g. via `.collect::<Result<Vec<_>, _>>()`) so the
+  error surfaces.
 
 ---
 
