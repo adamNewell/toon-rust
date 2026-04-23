@@ -79,20 +79,18 @@ pub fn encode<T: serde::Serialize>(value: &T, options: &EncodeOptions) -> ToonRe
 
 fn encode_impl(value: &Value, options: &EncodeOptions) -> ToonResult<String> {
     let normalized: Value = normalize(value.clone());
+
+    let prepared = match &options.replacer {
+        Some(replacer) => replacer::apply_replacer(normalized, replacer),
+        None => normalized,
+    };
+
     let mut writer = writer::Writer::new(options.clone());
-
-    match &normalized {
-        Value::Array(arr) => {
-            write_array(&mut writer, None, arr, 0)?;
-        }
-        Value::Object(obj) => {
-            write_object(&mut writer, obj, 0)?;
-        }
-        _ => {
-            write_primitive_value(&mut writer, &normalized, QuotingContext::ObjectValue)?;
-        }
+    match &prepared {
+        Value::Array(arr) => write_array(&mut writer, None, arr, 0)?,
+        Value::Object(obj) => write_object(&mut writer, obj, 0)?,
+        _ => write_primitive_value(&mut writer, &prepared, QuotingContext::ObjectValue)?,
     }
-
     Ok(writer.finish())
 }
 

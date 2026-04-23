@@ -43,18 +43,23 @@ pub use decode::{
     decode_strict_with_options,
 };
 pub use encode::{
+    apply_replacer,
     encode,
     encode_array,
     encode_default,
     encode_lines,
     encode_lines_default,
     encode_object,
+    EncodeReplacer,
+    PathSegment,
+    ReplacerOutput,
 };
 pub use types::{
     DecodeOptions,
     Delimiter,
     EncodeOptions,
     Indent,
+    JsonValue,
     ToonError,
 };
 pub use utils::{
