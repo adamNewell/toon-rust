@@ -25,3 +25,6 @@ pub use value::{
     JsonValue,
     Number,
 };
+
+pub use crate::decode::events::{JsonStreamEvent, JsonStreamPrimitive};
+pub use crate::encode::replacer::{EncodeReplacer, PathSegment, ReplacerOutput};
