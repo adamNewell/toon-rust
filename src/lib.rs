@@ -46,6 +46,8 @@ pub use encode::{
     encode,
     encode_array,
     encode_default,
+    encode_lines,
+    encode_lines_default,
     encode_object,
 };
 pub use types::{
