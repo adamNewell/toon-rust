@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use crate::{
     constants::DEFAULT_INDENT,
+    encode::replacer::EncodeReplacer,
     types::{
         Delimiter,
         KeyFoldingMode,
@@ -43,13 +46,39 @@ impl Indent {
 }
 
 /// Options for encoding JSON values to TOON format.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct EncodeOptions {
     pub delimiter: Delimiter,
     pub indent: Indent,
     pub key_folding: KeyFoldingMode,
     pub flatten_depth: usize,
+    pub replacer: Option<Arc<EncodeReplacer>>,
 }
+
+impl std::fmt::Debug for EncodeOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EncodeOptions")
+            .field("delimiter", &self.delimiter)
+            .field("indent", &self.indent)
+            .field("key_folding", &self.key_folding)
+            .field("flatten_depth", &self.flatten_depth)
+            .field("replacer", &self.replacer.as_ref().map(|_| "<fn>"))
+            .finish()
+    }
+}
+
+impl PartialEq for EncodeOptions {
+    fn eq(&self, other: &Self) -> bool {
+        self.delimiter == other.delimiter
+            && self.indent == other.indent
+            && self.key_folding == other.key_folding
+            && self.flatten_depth == other.flatten_depth
+            && self.replacer.is_none()
+            && other.replacer.is_none()
+    }
+}
+
+impl Eq for EncodeOptions {}
 
 impl Default for EncodeOptions {
     fn default() -> Self {
@@ -58,6 +87,7 @@ impl Default for EncodeOptions {
             indent: Indent::default(),
             key_folding: KeyFoldingMode::Off,
             flatten_depth: usize::MAX,
+            replacer: None,
         }
     }
 }
@@ -105,6 +135,13 @@ impl EncodeOptions {
     /// Default: `usize::MAX` (fold entire eligible chains)
     pub fn with_flatten_depth(mut self, depth: usize) -> Self {
         self.flatten_depth = depth;
+        self
+    }
+
+    /// Set a replacer callback applied during encoding.
+    /// See [`crate::ReplacerOutput`] for semantics.
+    pub fn with_replacer(mut self, replacer: Arc<EncodeReplacer>) -> Self {
+        self.replacer = Some(replacer);
         self
     }
 }
