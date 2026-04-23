@@ -1,8 +1,13 @@
 //! Decoder Implementation
+pub mod events;
 pub mod expansion;
 pub mod parser;
 pub mod scanner;
 pub mod validation;
+
+pub use events::{
+    decode_from_lines, decode_stream_sync, JsonStreamEvent, JsonStreamPrimitive,
+};
 
 use serde_json::Value;
 

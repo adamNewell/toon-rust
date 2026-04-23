@@ -37,10 +37,14 @@ pub mod utils;
 pub use decode::{
     decode,
     decode_default,
+    decode_from_lines,
     decode_no_coerce,
     decode_no_coerce_with_options,
+    decode_stream_sync,
     decode_strict,
     decode_strict_with_options,
+    JsonStreamEvent,
+    JsonStreamPrimitive,
 };
 pub use encode::{
     encode,
