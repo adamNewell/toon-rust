@@ -49,6 +49,12 @@ impl From<SerdeValue> for JsonStreamPrimitive {
 /// The iterator yields `Result<JsonStreamEvent, ToonError>` so parse errors
 /// surface at iteration time. The outer `ToonResult` is always `Ok`; any
 /// parse failure is deferred as the first `Err` item in the iterator.
+///
+/// **Caveat:** because the event stream is materialized eagerly (walker-based
+/// implementation), a parse failure is reported as a single `Err` item at the
+/// start of the iterator. Callers that only partially consume the iterator may
+/// therefore miss a parse error. Prefer `.collect::<Result<Vec<_>, _>>()`
+/// or `for event in ... { let event = event?; ... }` to ensure errors surface.
 pub fn decode_stream_sync<I>(
     lines: I,
     options: &DecodeOptions,
@@ -90,12 +96,16 @@ fn emit_events(value: &SerdeValue, out: &mut Vec<JsonStreamEvent>) {
     }
 }
 
+// NOTE: `was_quoted` is always `false` in the walker-based implementation.
+// A future event-driven parser refactor is needed to preserve the quoted-key
+// marker from the scanner (see src/decode/scanner.rs). This matches the TS
+// surface but is less informative for path-expansion consumers.
 fn emit_object(map: &Map<String, SerdeValue>, out: &mut Vec<JsonStreamEvent>) {
     out.push(JsonStreamEvent::StartObject);
     for (key, value) in map {
         out.push(JsonStreamEvent::Key {
             key: key.clone(),
-            was_quoted: false,
+            was_quoted: false, // TODO(parser refactor): populate from scanner quote metadata
         });
         emit_events(value, out);
     }
