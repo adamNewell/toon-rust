@@ -9,9 +9,10 @@
 //!
 //! ## Resources
 //!
-//! - [TOON Specification](https://github.com/johannschopplich/toon/blob/main/SPEC.md)
-//! - [Main Repository](https://github.com/johannschopplich/toon)
-//! - [Other Implementations](https://github.com/johannschopplich/toon#other-implementations)
+//! - [TOON Specification](https://github.com/toon-format/spec)
+//! - [Main Repository](https://github.com/toon-format/toon)
+//! - [Rust Repository](https://github.com/toon-format/toon-rust)
+//! - [Other Implementations](https://github.com/toon-format/toon#other-implementations)
 //!
 //! ## Example Usage (Future)
 //!
