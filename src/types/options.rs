@@ -73,8 +73,11 @@ impl PartialEq for EncodeOptions {
             && self.indent == other.indent
             && self.key_folding == other.key_folding
             && self.flatten_depth == other.flatten_depth
-            && self.replacer.is_none()
-            && other.replacer.is_none()
+            && match (&self.replacer, &other.replacer) {
+                (None, None) => true,
+                (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+                _ => false,
+            }
     }
 }
 

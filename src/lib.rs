@@ -43,7 +43,6 @@ pub use decode::{
     decode_strict_with_options,
 };
 pub use encode::{
-    apply_replacer,
     encode,
     encode_array,
     encode_default,

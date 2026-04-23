@@ -78,3 +78,13 @@ fn replacer_on_root_keep_when_returning_keep() {
     let encoded = encode(&json!({"a": 1}), &opts).unwrap();
     assert_eq!(encoded, "a: 1");
 }
+
+#[test]
+fn encode_options_partial_eq_reflexive_with_replacer() {
+    let replacer = Arc::new(
+        |_k: &str, _v: &toon_format::JsonValue, _p: &[PathSegment]| ReplacerOutput::Keep,
+    );
+    let opts = EncodeOptions::new().with_replacer(replacer);
+    // Clone shares the same Arc — must compare equal.
+    assert_eq!(opts, opts.clone());
+}

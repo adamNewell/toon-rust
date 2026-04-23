@@ -6,7 +6,7 @@ pub mod replacer;
 pub mod writer;
 
 pub use lines::{encode_lines, encode_lines_default};
-pub use replacer::{apply_replacer, EncodeReplacer, PathSegment, ReplacerOutput};
+pub use replacer::{EncodeReplacer, PathSegment, ReplacerOutput};
 use indexmap::IndexMap;
 
 use crate::{
