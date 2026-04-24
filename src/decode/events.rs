@@ -50,11 +50,20 @@ impl From<SerdeValue> for JsonStreamPrimitive {
 /// surface at iteration time. The outer `ToonResult` is always `Ok`; any
 /// parse failure is deferred as the first `Err` item in the iterator.
 ///
-/// **Caveat:** because the event stream is materialized eagerly (walker-based
-/// implementation), a parse failure is reported as a single `Err` item at the
-/// start of the iterator. Callers that only partially consume the iterator may
-/// therefore miss a parse error. Prefer `.collect::<Result<Vec<_>, _>>()`
-/// or `for event in ... { let event = event?; ... }` to ensure errors surface.
+/// # Known limitations
+///
+/// See the "Known gaps vs TypeScript" section in `CHANGELOG.md` for the full
+/// list. Headlines relevant here:
+///
+/// - The event stream is materialized eagerly via a walker over the whole
+///   decoded value tree, so memory use is proportional to document size.
+/// - A parse failure becomes a single `Err` item at the start of the iterator.
+///   Callers that only partially consume the iterator may therefore miss a
+///   parse error. Prefer `.collect::<Result<Vec<_>, _>>()` or
+///   `for event in ... { let event = event?; ... }` to ensure errors surface.
+/// - `JsonStreamEvent::Key::was_quoted` is always `false` pending a scanner
+///   refactor.
+/// - There is no async `decode_stream` variant yet.
 pub fn decode_stream_sync<I>(
     lines: I,
     options: &DecodeOptions,
