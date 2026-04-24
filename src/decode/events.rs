@@ -1,9 +1,4 @@
 //! Streaming event-based decode (TypeScript `decodeStreamSync` parity).
-//!
-//! The current implementation walks the fully-decoded value tree after parsing
-//! completes. This matches the observable API and semantics of the TS streaming
-//! decoder; a follow-up refactor may replace this with a true event-driven
-//! parser for memory-bounded streaming.
 
 use serde_json::{Map, Number as SerdeNumber, Value as SerdeValue};
 
@@ -32,58 +27,30 @@ pub enum JsonStreamPrimitive {
     String(String),
 }
 
-impl From<SerdeValue> for JsonStreamPrimitive {
-    fn from(v: SerdeValue) -> Self {
-        match v {
-            SerdeValue::Null => JsonStreamPrimitive::Null,
-            SerdeValue::Bool(b) => JsonStreamPrimitive::Bool(b),
-            SerdeValue::Number(n) => JsonStreamPrimitive::Number(n),
-            SerdeValue::String(s) => JsonStreamPrimitive::String(s),
-            other => panic!("JsonStreamPrimitive::from called on non-primitive: {other:?}"),
-        }
-    }
-}
-
 /// Decode an iterable of TOON lines into an iterator of streaming events.
 ///
-/// The iterator yields `Result<JsonStreamEvent, ToonError>` so parse errors
-/// surface at iteration time. The outer `ToonResult` is always `Ok`; any
-/// parse failure is deferred as the first `Err` item in the iterator.
+/// The iterator yields `Result<JsonStreamEvent, ToonError>`; a parse failure
+/// surfaces as a single `Err` item at the start of the iterator, so callers
+/// that only partially consume it may miss the error. Prefer
+/// `.collect::<Result<Vec<_>, _>>()` or `for event in ... { let event = event?; ... }`.
 ///
-/// # Known limitations
-///
-/// See the "Known gaps vs TypeScript" section in `CHANGELOG.md` for the full
-/// list. Headlines relevant here:
-///
-/// - The event stream is materialized eagerly via a walker over the whole
-///   decoded value tree, so memory use is proportional to document size.
-/// - A parse failure becomes a single `Err` item at the start of the iterator.
-///   Callers that only partially consume the iterator may therefore miss a
-///   parse error. Prefer `.collect::<Result<Vec<_>, _>>()` or
-///   `for event in ... { let event = event?; ... }` to ensure errors surface.
-/// - `JsonStreamEvent::Key::was_quoted` is always `false` pending a scanner
-///   refactor.
-/// - There is no async `decode_stream` variant yet.
+/// The event stream is materialized eagerly from the fully-decoded value tree,
+/// so memory use is proportional to document size. `Key::was_quoted` is always
+/// `false` pending a scanner refactor; no async variant exists yet.
 pub fn decode_stream_sync<I>(
     lines: I,
     options: &DecodeOptions,
-) -> ToonResult<impl Iterator<Item = Result<JsonStreamEvent, ToonError>>>
+) -> ToonResult<std::vec::IntoIter<Result<JsonStreamEvent, ToonError>>>
 where
     I: IntoIterator<Item = String>,
 {
-    let joined = lines.into_iter().collect::<Vec<_>>().join("\n");
-    let result: Result<SerdeValue, _> = decode(&joined, options);
-    match result {
-        Ok(value) => {
-            let mut events = Vec::new();
-            emit_events(&value, &mut events);
-            Ok(events.into_iter().map(Ok).collect::<Vec<_>>().into_iter())
-        }
-        Err(e) => {
-            let events: Vec<Result<JsonStreamEvent, ToonError>> = vec![Err(e)];
-            Ok(events.into_iter())
-        }
+    let joined = join_lines(lines);
+    let mut events: Vec<Result<JsonStreamEvent, ToonError>> = Vec::new();
+    match decode::<SerdeValue>(&joined, options) {
+        Ok(value) => emit_events(&value, &mut events),
+        Err(e) => events.push(Err(e)),
     }
+    Ok(events.into_iter())
 }
 
 /// Convenience: decode an iterable of TOON lines into a `serde_json::Value`
@@ -93,38 +60,47 @@ where
     T: serde::de::DeserializeOwned,
     I: IntoIterator<Item = String>,
 {
-    let joined = lines.into_iter().collect::<Vec<_>>().join("\n");
-    decode(&joined, options)
+    decode(&join_lines(lines), options)
 }
 
-fn emit_events(value: &SerdeValue, out: &mut Vec<JsonStreamEvent>) {
+fn join_lines<I: IntoIterator<Item = String>>(lines: I) -> String {
+    let mut out = String::new();
+    for (i, line) in lines.into_iter().enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        out.push_str(&line);
+    }
+    out
+}
+
+fn emit_events(value: &SerdeValue, out: &mut Vec<Result<JsonStreamEvent, ToonError>>) {
     match value {
         SerdeValue::Object(map) => emit_object(map, out),
         SerdeValue::Array(arr) => emit_array(arr, out),
-        primitive => out.push(JsonStreamEvent::Primitive(primitive.clone().into())),
+        SerdeValue::Null => out.push(Ok(JsonStreamEvent::Primitive(JsonStreamPrimitive::Null))),
+        SerdeValue::Bool(b) => out.push(Ok(JsonStreamEvent::Primitive(JsonStreamPrimitive::Bool(*b)))),
+        SerdeValue::Number(n) => out.push(Ok(JsonStreamEvent::Primitive(JsonStreamPrimitive::Number(n.clone())))),
+        SerdeValue::String(s) => out.push(Ok(JsonStreamEvent::Primitive(JsonStreamPrimitive::String(s.clone())))),
     }
 }
 
-// NOTE: `was_quoted` is always `false` in the walker-based implementation.
-// A future event-driven parser refactor is needed to preserve the quoted-key
-// marker from the scanner (see src/decode/scanner.rs). This matches the TS
-// surface but is less informative for path-expansion consumers.
-fn emit_object(map: &Map<String, SerdeValue>, out: &mut Vec<JsonStreamEvent>) {
-    out.push(JsonStreamEvent::StartObject);
+fn emit_object(map: &Map<String, SerdeValue>, out: &mut Vec<Result<JsonStreamEvent, ToonError>>) {
+    out.push(Ok(JsonStreamEvent::StartObject));
     for (key, value) in map {
-        out.push(JsonStreamEvent::Key {
+        out.push(Ok(JsonStreamEvent::Key {
             key: key.clone(),
-            was_quoted: false, // TODO(parser refactor): populate from scanner quote metadata
-        });
+            was_quoted: false,
+        }));
         emit_events(value, out);
     }
-    out.push(JsonStreamEvent::EndObject);
+    out.push(Ok(JsonStreamEvent::EndObject));
 }
 
-fn emit_array(arr: &[SerdeValue], out: &mut Vec<JsonStreamEvent>) {
-    out.push(JsonStreamEvent::StartArray { length: arr.len() });
+fn emit_array(arr: &[SerdeValue], out: &mut Vec<Result<JsonStreamEvent, ToonError>>) {
+    out.push(Ok(JsonStreamEvent::StartArray { length: arr.len() }));
     for v in arr {
         emit_events(v, out);
     }
-    out.push(JsonStreamEvent::EndArray);
+    out.push(Ok(JsonStreamEvent::EndArray));
 }

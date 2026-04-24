@@ -73,12 +73,11 @@ use crate::{
 pub fn encode<T: serde::Serialize>(value: &T, options: &EncodeOptions) -> ToonResult<String> {
     let json_value =
         serde_json::to_value(value).map_err(|e| ToonError::SerializationError(e.to_string()))?;
-    let json_value: Value = json_value.into();
-    encode_impl(&json_value, options)
+    encode_impl(json_value.into(), options)
 }
 
-fn encode_impl(value: &Value, options: &EncodeOptions) -> ToonResult<String> {
-    let normalized: Value = normalize(value.clone());
+fn encode_impl(value: Value, options: &EncodeOptions) -> ToonResult<String> {
+    let normalized: Value = normalize(value);
 
     let prepared = match &options.replacer {
         Some(replacer) => replacer::apply_replacer(normalized, replacer),
@@ -161,7 +160,7 @@ pub fn encode_object<V: IntoJsonValue>(value: V, options: &EncodeOptions) -> Too
             found: value_type_name(&json_value).to_string(),
         });
     }
-    encode_impl(&json_value, options)
+    encode_impl(json_value, options)
 }
 
 /// Encode a JSON array to TOON format (errors if not an array).
@@ -191,7 +190,7 @@ pub fn encode_array<V: IntoJsonValue>(value: V, options: &EncodeOptions) -> Toon
             found: value_type_name(&json_value).to_string(),
         });
     }
-    encode_impl(&json_value, options)
+    encode_impl(json_value, options)
 }
 
 fn value_type_name(value: &Value) -> &'static str {

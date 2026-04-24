@@ -64,21 +64,8 @@ fn transform_object(
     let mut out = IndexMap::with_capacity(obj.len());
     for (key, value) in obj {
         path.push(PathSegment::Key(key.clone()));
-        let decision = replacer(&key, &value, path);
-        match decision {
-            ReplacerOutput::Omit => {
-                path.pop();
-                continue;
-            }
-            ReplacerOutput::Keep => {
-                let transformed = transform_children(value, replacer, path);
-                out.insert(key, transformed);
-            }
-            ReplacerOutput::Replace(new_value) => {
-                let normalized = normalize(JsonValue::from(new_value));
-                let transformed = transform_children(normalized, replacer, path);
-                out.insert(key, transformed);
-            }
+        if let Some(transformed) = apply_decision(&key, value, replacer, path) {
+            out.insert(key, transformed);
         }
         path.pop();
     }
@@ -94,23 +81,26 @@ fn transform_array(
     for (i, value) in arr.into_iter().enumerate() {
         path.push(PathSegment::Index(i));
         let key_str = i.to_string();
-        let decision = replacer(&key_str, &value, path);
-        match decision {
-            ReplacerOutput::Omit => {
-                path.pop();
-                continue;
-            }
-            ReplacerOutput::Keep => {
-                let transformed = transform_children(value, replacer, path);
-                out.push(transformed);
-            }
-            ReplacerOutput::Replace(new_value) => {
-                let normalized = normalize(JsonValue::from(new_value));
-                let transformed = transform_children(normalized, replacer, path);
-                out.push(transformed);
-            }
+        if let Some(transformed) = apply_decision(&key_str, value, replacer, path) {
+            out.push(transformed);
         }
         path.pop();
     }
     out
+}
+
+fn apply_decision(
+    key: &str,
+    value: JsonValue,
+    replacer: &Arc<EncodeReplacer>,
+    path: &mut Vec<PathSegment>,
+) -> Option<JsonValue> {
+    match replacer(key, &value, path) {
+        ReplacerOutput::Omit => None,
+        ReplacerOutput::Keep => Some(transform_children(value, replacer, path)),
+        ReplacerOutput::Replace(new_value) => {
+            let normalized = normalize(JsonValue::from(new_value));
+            Some(transform_children(normalized, replacer, path))
+        }
+    }
 }
