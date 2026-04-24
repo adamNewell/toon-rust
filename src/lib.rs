@@ -53,6 +53,7 @@ pub use encode::{
     encode_lines,
     encode_lines_default,
     encode_object,
+    EncodeLinesIter,
     EncodeReplacer,
     PathSegment,
     ReplacerOutput,

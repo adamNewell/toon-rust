@@ -7,6 +7,38 @@ use crate::{
     types::{EncodeOptions, ToonResult},
 };
 
+/// Iterator yielding TOON output one line at a time.
+///
+/// Owns the encoded `String` and yields each `\n`-separated segment as an
+/// owned `String` on demand — no intermediate `Vec<String>` buffer.
+pub struct EncodeLinesIter {
+    encoded: String,
+    pos: usize,
+    finished: bool,
+}
+
+impl Iterator for EncodeLinesIter {
+    type Item = String;
+
+    fn next(&mut self) -> Option<String> {
+        if self.finished {
+            return None;
+        }
+        let rest = &self.encoded[self.pos..];
+        match rest.find('\n') {
+            Some(nl) => {
+                let line = rest[..nl].to_owned();
+                self.pos += nl + 1;
+                Some(line)
+            }
+            None => {
+                self.finished = true;
+                Some(rest.to_owned())
+            }
+        }
+    }
+}
+
 /// Encode a value to TOON format and yield one line at a time (no trailing newlines).
 ///
 /// Joining the iterator with `"\n"` produces exactly the output of [`encode`].
@@ -25,14 +57,16 @@ use crate::{
 pub fn encode_lines<T: Serialize>(
     value: &T,
     options: &EncodeOptions,
-) -> ToonResult<impl Iterator<Item = String>> {
+) -> ToonResult<EncodeLinesIter> {
     let encoded = encode(value, options)?;
-    Ok(encoded.split('\n').map(str::to_owned).collect::<Vec<_>>().into_iter())
+    Ok(EncodeLinesIter {
+        encoded,
+        pos: 0,
+        finished: false,
+    })
 }
 
 /// Encode with default options and yield one line at a time.
-pub fn encode_lines_default<T: Serialize>(
-    value: &T,
-) -> ToonResult<impl Iterator<Item = String>> {
+pub fn encode_lines_default<T: Serialize>(value: &T) -> ToonResult<EncodeLinesIter> {
     encode_lines(value, &EncodeOptions::default())
 }

@@ -5,7 +5,7 @@ pub mod primitives;
 pub mod replacer;
 pub mod writer;
 
-pub use lines::{encode_lines, encode_lines_default};
+pub use lines::{encode_lines, encode_lines_default, EncodeLinesIter};
 pub use replacer::{EncodeReplacer, PathSegment, ReplacerOutput};
 use indexmap::IndexMap;
 
