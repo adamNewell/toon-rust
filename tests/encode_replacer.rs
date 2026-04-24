@@ -80,6 +80,59 @@ fn replacer_on_root_keep_when_returning_keep() {
 }
 
 #[test]
+fn replacer_replace_with_null_is_normalized() {
+    let replacer = Arc::new(
+        |key: &str, _v: &toon_format::JsonValue, _p: &[PathSegment]| {
+            if key == "secret" {
+                ReplacerOutput::Replace(Value::Null)
+            } else {
+                ReplacerOutput::Keep
+            }
+        },
+    );
+    let opts = EncodeOptions::new().with_replacer(replacer);
+    let encoded = encode(&json!({"secret": "shh", "name": "alice"}), &opts).unwrap();
+    assert!(encoded.contains("secret: null"));
+    assert!(encoded.contains("name: alice"));
+    assert!(!encoded.contains("shh"));
+}
+
+#[test]
+fn replacer_reshapes_array_of_objects_breaks_tabular() {
+    // Two uniform objects would normally encode as a tabular array.
+    // Dropping a field from only one element makes the shapes non-uniform,
+    // which must disable tabular encoding.
+    let replacer = Arc::new(
+        |_key: &str, value: &toon_format::JsonValue, path: &[PathSegment]| {
+            if path.last() == Some(&PathSegment::Key("role".to_string()))
+                && matches!(path.first(), Some(PathSegment::Key(k)) if k == "users")
+                && path.get(1) == Some(&PathSegment::Index(0))
+            {
+                ReplacerOutput::Omit
+            } else {
+                let _ = value;
+                ReplacerOutput::Keep
+            }
+        },
+    );
+    let opts = EncodeOptions::new().with_replacer(replacer);
+    let data = json!({
+        "users": [
+            {"id": 1, "name": "Alice", "role": "admin"},
+            {"id": 2, "name": "Bob",   "role": "user"}
+        ]
+    });
+    let encoded = encode(&data, &opts).unwrap();
+    // Tabular header would look like `users[2]{id,name,role}`; the reshape
+    // must produce list-item form instead because element 0 lacks `role`.
+    assert!(!encoded.contains("{id,name,role}"));
+    assert!(encoded.contains("- id: 1"));
+    assert!(encoded.contains("- id: 2"));
+    assert!(encoded.contains("role: user"));
+    assert!(!encoded.contains("role: admin"));
+}
+
+#[test]
 fn encode_options_partial_eq_reflexive_with_replacer() {
     let replacer = Arc::new(
         |_k: &str, _v: &toon_format::JsonValue, _p: &[PathSegment]| ReplacerOutput::Keep,
