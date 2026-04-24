@@ -5,7 +5,7 @@ use toon_format::{
 
 #[test]
 fn stream_simple_object() {
-    let lines = vec!["name: Alice".to_string(), "age: 30".to_string()];
+    let lines = ["name: Alice".to_string(), "age: 30".to_string()];
     let events: Vec<JsonStreamEvent> = decode_stream_sync(lines.iter().cloned(), &DecodeOptions::default())
         .unwrap()
         .collect::<Result<_, _>>()
@@ -27,7 +27,7 @@ fn stream_simple_object() {
 
 #[test]
 fn stream_array_emits_length() {
-    let lines = vec!["tags[3]: a,b,c".to_string()];
+    let lines = ["tags[3]: a,b,c".to_string()];
     let events: Vec<JsonStreamEvent> = decode_stream_sync(lines.iter().cloned(), &DecodeOptions::default())
         .unwrap()
         .collect::<Result<_, _>>()
@@ -57,7 +57,7 @@ fn decode_from_lines_roundtrip() {
 #[test]
 fn decode_stream_errors_propagate() {
     // Strict mode with wrong declared length
-    let lines = vec!["items[5]: a,b".to_string()];
+    let lines = ["items[5]: a,b".to_string()];
     let result: Result<Vec<_>, _> =
         decode_stream_sync(lines.iter().cloned(), &DecodeOptions::default())
             .unwrap()
