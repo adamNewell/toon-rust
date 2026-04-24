@@ -12,6 +12,7 @@ use crate::{
 
 /// A segment of the path from the root value to the current location.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathSegment {
     Key(String),
     Index(usize),
@@ -19,6 +20,7 @@ pub enum PathSegment {
 
 /// Return value of an [`EncodeReplacer`] call.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum ReplacerOutput {
     /// Keep the current value unchanged.
     Keep,

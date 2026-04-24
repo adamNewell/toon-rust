@@ -9,6 +9,7 @@ use crate::{
 
 /// A single event emitted by a streaming decode.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum JsonStreamEvent {
     StartObject,
     EndObject,
@@ -20,6 +21,7 @@ pub enum JsonStreamEvent {
 
 /// A scalar leaf value produced by [`JsonStreamEvent::Primitive`].
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum JsonStreamPrimitive {
     Null,
     Bool(bool),
@@ -37,6 +39,11 @@ pub enum JsonStreamPrimitive {
 /// The event stream is materialized eagerly from the fully-decoded value tree,
 /// so memory use is proportional to document size. `Key::was_quoted` is always
 /// `false` pending a scanner refactor; no async variant exists yet.
+///
+/// # Errors
+///
+/// The outer [`ToonResult`] is currently always `Ok`. Any decode error is
+/// surfaced as a single `Err` item from the returned iterator.
 pub fn decode_stream_sync<I>(
     lines: I,
     options: &DecodeOptions,
@@ -55,6 +62,11 @@ where
 
 /// Convenience: decode an iterable of TOON lines into a `serde_json::Value`
 /// (or any `DeserializeOwned` type). Mirrors TypeScript `decodeFromLines`.
+///
+/// # Errors
+///
+/// Returns any error [`decode`] would return for the concatenated input
+/// (parse errors, type mismatches, invalid structure).
 pub fn decode_from_lines<T, I>(lines: I, options: &DecodeOptions) -> ToonResult<T>
 where
     T: serde::de::DeserializeOwned,

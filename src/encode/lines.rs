@@ -11,6 +11,7 @@ use crate::{
 ///
 /// Owns the encoded `String` and yields each `\n`-separated segment as an
 /// owned `String` on demand — no intermediate `Vec<String>` buffer.
+#[must_use = "iterators are lazy and do nothing unless consumed"]
 pub struct EncodeLinesIter {
     encoded: String,
     pos: usize,
@@ -44,6 +45,12 @@ impl Iterator for EncodeLinesIter {
 /// Joining the iterator with `"\n"` produces exactly the output of [`encode`].
 /// This matches the semantics of the TypeScript `encodeLines` primitive.
 ///
+/// # Errors
+///
+/// Returns [`ToonError::SerializationError`](crate::ToonError::SerializationError)
+/// if `value` cannot be serialized to JSON, and any error [`encode`] would
+/// return (e.g. invalid data structure).
+///
 /// # Examples
 ///
 /// ```
@@ -51,8 +58,9 @@ impl Iterator for EncodeLinesIter {
 /// use serde_json::json;
 ///
 /// let value = json!({"name": "Alice", "age": 30});
-/// let lines: Vec<String> = encode_lines_default(&value).unwrap().collect();
-/// assert_eq!(lines.join("\n"), encode_default(&value).unwrap());
+/// let lines: Vec<String> = encode_lines_default(&value)?.collect();
+/// assert_eq!(lines.join("\n"), encode_default(&value)?);
+/// # Ok::<(), toon_format::ToonError>(())
 /// ```
 pub fn encode_lines<T: Serialize>(
     value: &T,
@@ -67,6 +75,10 @@ pub fn encode_lines<T: Serialize>(
 }
 
 /// Encode with default options and yield one line at a time.
+///
+/// # Errors
+///
+/// Same conditions as [`encode_lines`].
 pub fn encode_lines_default<T: Serialize>(value: &T) -> ToonResult<EncodeLinesIter> {
     encode_lines(value, &EncodeOptions::default())
 }
