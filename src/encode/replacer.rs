@@ -36,7 +36,7 @@ pub type EncodeReplacer =
 /// Apply a replacer to a value, producing a new value with transformations applied.
 ///
 /// Mirrors the behavior of `applyReplacer` in the upstream TypeScript implementation.
-pub fn apply_replacer(root: JsonValue, replacer: &Arc<EncodeReplacer>) -> JsonValue {
+pub(crate) fn apply_replacer(root: JsonValue, replacer: &Arc<EncodeReplacer>) -> JsonValue {
     let replaced_root = match replacer("", &root, &[]) {
         ReplacerOutput::Keep | ReplacerOutput::Omit => root,
         ReplacerOutput::Replace(v) => normalize(JsonValue::from(v)),
